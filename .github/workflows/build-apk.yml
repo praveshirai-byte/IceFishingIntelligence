@@ -1,5 +1,4 @@
-
-name: Build Ice Fishing Intelligence APK
+name: Build Ice Fishing Intelligence 1.2.0 APK
 
 on:
   workflow_dispatch:
@@ -7,7 +6,7 @@ on:
     branches:
       - main
     paths:
-      - '*.zip'
+      - 'IceFishingIntelligence_1_2_0_Live_Dashboard_Source.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -23,56 +22,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract Android project ZIP
+      - name: Find and extract Ice Fishing 1.2.0 source
         id: extract
         shell: bash
         run: |
           set -euo pipefail
-
-          ZIP_FILE="$(find . -maxdepth 1 -type f -iname 'IceFishingIntelligence*Source*.zip' -print -quit)"
-          if [ -z "$ZIP_FILE" ]; then
-            ZIP_FILE="$(find . -maxdepth 1 -type f -iname '*.zip' -print -quit)"
-          fi
-
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No ZIP archive found."
+          ZIP_FILE="IceFishingIntelligence_1_2_0_Live_Dashboard_Source.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Required source archive not found: $ZIP_FILE"
             ls -la
             exit 1
           fi
 
-          echo "Using source archive: $ZIP_FILE"
-
-          SOURCE_DIR="$RUNNER_TEMP/ice-fishing-source"
+          SOURCE_DIR="$RUNNER_TEMP/ice-fishing-1.2.0"
           mkdir -p "$SOURCE_DIR"
           unzip -q "$ZIP_FILE" -d "$SOURCE_DIR"
 
           SETTINGS_FILE="$(find "$SOURCE_DIR" -type f -name 'settings.gradle.kts' -print -quit || true)"
-
           if [ -z "$SETTINGS_FILE" ]; then
-            echo "ERROR: settings.gradle.kts was not found."
-            find "$SOURCE_DIR" -maxdepth 6 -type f -print
+            echo "ERROR: settings.gradle.kts not found in source archive."
+            find "$SOURCE_DIR" -maxdepth 7 -type f -print
             exit 1
           fi
 
           PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-
           REQUIRED_FILES=(
             "build.gradle.kts"
             "app/build.gradle.kts"
             "core/build.gradle.kts"
             "gradle/libs.versions.toml"
           )
-
           for required in "${REQUIRED_FILES[@]}"; do
             if [ ! -f "$PROJECT_DIR/$required" ]; then
-              echo "ERROR: Missing required file: $required"
+              echo "ERROR: Missing required project file: $required"
               find "$SOURCE_DIR" -maxdepth 7 -type f -print
               exit 1
             fi
           done
 
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Project successfully located:"
+          echo "Located Android project at: $PROJECT_DIR"
           ls -la "$PROJECT_DIR"
 
       - name: Set up Java 17
@@ -89,17 +78,18 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4.0.4
 
-      - name: Install Android SDK packages
+      - name: Accept Android SDK licenses and install packages
         shell: bash
         run: |
           set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
           sdkmanager --list_installed
 
-      - name: Test prediction engine
+      - name: Test five-family prediction engine
         working-directory: ${{ steps.extract.outputs.project_dir }}
         run: gradle :core:test --no-daemon --stacktrace
 
@@ -114,7 +104,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ice-Fishing-Intelligence-1.1.0-debug-APK
+          name: Ice-Fishing-Intelligence-1.2.0-debug-APK
           path: ${{ steps.extract.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
