@@ -4,12 +4,15 @@ name: Build Ice Fishing Intelligence APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
       - 'app/**'
       - 'core/**'
+      - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
-      - 'gradle/**'
+      - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -17,36 +20,80 @@ permissions:
 
 jobs:
   build:
+    name: Test and Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      # 1. Download repository source
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      # 2. Configure Java
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      # 3. Configure Gradle
+      - name: Setup Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - uses: android-actions/setup-android@v3
+      # 4. Configure Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4.0.4
 
-      - name: Install Android SDK
+      # 5. Accept licenses and install required SDK packages
+      - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-      - name: Test core and Android module
-        run: gradle :core:test :app:testDebugUnitTest --no-daemon --stacktrace
+      # 6. Verify installed tools
+      - name: Verify Android SDK
+        run: |
+          java -version
+          gradle --version
+          sdkmanager --list_installed
 
+      # 7. Run core engine tests
+      - name: Test prediction engine
+        run: |
+          gradle :core:test --no-daemon --stacktrace
+
+      # 8. Run Android unit tests
+      - name: Test Android module
+        run: |
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace
+
+      # 9. Build debug APK
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          gradle :app:assembleDebug --no-daemon --stacktrace
 
-      - uses: actions/upload-artifact@v4
+      # 10. Upload APK
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
         with:
-          name: Ice-Fishing-Intelligence-debug-APK
+          name: Ice-Fishing-Intelligence-1.1.0-debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      # 11. Upload test reports if build fails
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ice-Fishing-Build-Test-Reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
