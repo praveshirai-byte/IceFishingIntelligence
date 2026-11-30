@@ -1,3 +1,4 @@
+
 name: Build Ice Fishing Intelligence 1.2.0 APK
 
 on:
@@ -82,7 +83,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
+
+          # Ignore the expected broken pipe from 'yes'.
+          # Keep sdkmanager's own exit status authoritative.
+          set +o pipefail
+          yes 2>/dev/null | sdkmanager --licenses
+          set -o pipefail
+
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
