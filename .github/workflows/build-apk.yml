@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="IceFishingIntelligence_1_2_0_Live_Dashboard_Source.zip"
+          ZIP_FILE="IceFishingIntelligence_1_3_0_Wheel_Aware_Source-1.zip"
           if [ ! -f "$ZIP_FILE" ]; then
             echo "ERROR: Required source archive not found: $ZIP_FILE"
             ls -la
