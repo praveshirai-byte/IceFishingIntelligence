@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="IceFishingIntelligence_1_1_0_Betting_Lab_Source.zip"
+          ZIP_FILE="IceFishingIntelligence_1_1_0_Betting_Lab_Source-1.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
             echo "ERROR: Source ZIP not found."
